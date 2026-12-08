@@ -8,28 +8,29 @@ published: true
 
 ## はじめに
 
-Amazon SESで既存のメールアドレスを送信元にしたいとき、マネジメントコンソールのセットアップ画面を順に進むと、送信ドメインの検証が出てきます。送信元を1つのメールアドレスに絞るなら、SESの「ID」画面から、そのアドレスを個別に検証できます。
+Amazon SESで、すでに持っているメールアドレスからメールを送りたい。そんなときは、SESの「ID」画面から送信元のアドレスを1つずつ登録できます。
 
-未検証の宛先にもメールを送るには、さらに本稼働アクセスを申請します。AWSは申請前のドメイン検証を推奨しています。ドメインを検証していない状態でセットアップ画面から申請に進めない場合は、CloudShellからAWS CLIで申請できます。サンドボックスが解除されるのは、AWSの審査で承認されたあとです。[AWS公式のセットアップ手順](https://docs.aws.amazon.com/ses/latest/dg/getting-started-sending.html) · [本稼働アクセスのリクエスト](https://docs.aws.amazon.com/ja_jp/ses/latest/dg/request-production-access.html)
+最初は「サンドボックス」という状態で、メールを送れる宛先が限られています。検証していない宛先にも送りたいときは、AWSに解除を申請します。私もこの手順でAWS CLIから申請し、承認後にSESを使えるようになりました。[AWS公式のサンドボックス解除手順](https://docs.aws.amazon.com/ja_jp/ses/latest/dg/request-production-access.html)
 
 ![送信元のメールアドレスは確認メールで検証し、本稼働アクセスはCloudShellからAWSへ申請する](/images/ses-email-identity-production-access.png)
 
-メールアドレスの検証とサンドボックスの状態は、どちらもAWSリージョン単位です。以下では東京リージョン（`ap-northeast-1`）を使います。アプリが別のリージョンのSESを使う場合は、コンソールの選択とコマンドの `--region` をそのリージョンにそろえます。[Amazon SESのIDの作成と検証](https://docs.aws.amazon.com/ja_jp/ses/latest/dg/creating-identities.html) · [本稼働アクセスのリクエスト](https://docs.aws.amazon.com/ja_jp/ses/latest/dg/request-production-access.html)
+この記事では東京リージョン（`ap-northeast-1`）を使います。別のリージョンでメールを送る場合は、SESの画面とコマンドの `--region` を、実際に使うリージョンにそろえてください。
 
-## 1. メールアドレスを送信元として検証する
+## 1. 送信元のメールアドレスを登録する
 
-1. Amazon SESのコンソールを開き、メール送信に使うリージョンを選びます。
-2. 左メニューの「設定」から「ID（Identities）」を開き、「IDの作成」を選びます。
-3. IDタイプに「Eメールアドレス」を選び、送信元にしたい既存のアドレスを入力して作成します。確認メールを受信できるアドレスを指定してください。
-4. SESから届いた確認メールのリンクを開き、コンソールのID一覧でステータスが「検証済み（Verified）」になったことを確認します。
+1. Amazon SESを開き、左メニューの「設定」から「ID（Identities）」→「IDの作成」と進みます。
+2. 「Eメールアドレス」を選び、送信元にしたいアドレスを入力します。確認メールを受け取れるアドレスを使ってください。
+3. SESから届いたメールのリンクを開きます。ID一覧で「検証済み（Verified）」になれば登録完了です。確認メールが見つからなければ、迷惑メールフォルダも見てみてください。[AWS公式の登録手順](https://docs.aws.amazon.com/ja_jp/ses/latest/dg/creating-identities.html)
 
-検証が済んだら、IDの詳細ページにある「テストメールを送信する」から試せます。サンドボックス内の宛先には、検証済みのアドレスかSESメールボックスシミュレーターを使います。確認メールが届かない場合は、入力したアドレスと迷惑メールフォルダを確認してください。[EメールアドレスIDの作成と検証](https://docs.aws.amazon.com/ja_jp/ses/latest/dg/creating-identities.html) · [コンソールでテストメールを送信する手順](https://docs.aws.amazon.com/ja_jp/ses/latest/dg/send-an-email-from-console.html)
+登録できたら、IDの詳細画面にある「テストメールを送信する」から試せます。サンドボックスでも、自分の検証済みアドレスや、SESが用意しているテスト用の宛先には送れます。[テストメールの送り方](https://docs.aws.amazon.com/ja_jp/ses/latest/dg/send-an-email-from-console.html)
 
-## 2. CloudShellから本稼働アクセスを申請する
+## 2. CloudShellからサンドボックス解除を申請する
 
-AWSマネジメントコンソールの上部からCloudShellを開きます。AWS CLIはインストール済みで、コンソールにサインインしたときの認証情報が引き継がれます。CloudShellを利用できる権限に加えて、申請には `ses:PutAccountDetails`、審査状況の確認には `ses:GetAccount` が必要です。[AWS CloudShellでのCLIの使用](https://docs.aws.amazon.com/ja_jp/cloudshell/latest/userguide/working-with-aws-cli.html) · [SES v2のIAMアクション](https://docs.aws.amazon.com/service-authorization/latest/reference/list_sesv2.html)
+AWSでは、解除の申し込みを「本稼働アクセスのリクエスト」と呼びます。AWSは先にドメインを検証する方法を勧めています。セットアップ画面でドメインの検証を求められて申請に進めないときは、CloudShellから申請できます。[AWS公式の申請手順](https://docs.aws.amazon.com/ja_jp/ses/latest/dg/request-production-access.html)
 
-次は、パスワードリセットのようなトランザクションメールを送る場合の例です。`https://example.com` と `ses-ops@example.com` は、自分のWebサイトURLと、AWSからの連絡を受け取れるメールアドレスに置き換えます。メールの大半がニュースレターなどの販促メールなら、`--mail-type` には `MARKETING` を指定します。`JA` はAWSからの連絡を日本語で受け取る設定です。[`put-account-details` のリファレンス](https://docs.aws.amazon.com/cli/latest/reference/sesv2/put-account-details.html)
+AWSの画面上部からCloudShellを開きます。AWS CLIは最初から入っていて、AWSにログインしたときの権限でそのまま使えます。[CloudShellの使い方](https://docs.aws.amazon.com/ja_jp/cloudshell/latest/userguide/working-with-aws-cli.html)
+
+下の例では、パスワード再設定などの通知を送る想定で `TRANSACTIONAL` を選んでいます。メルマガなどの案内が中心なら `MARKETING` を使います。`https://example.com` は申請に使うWebサイトのURLに、`ses-ops@example.com` はAWSからの連絡を受け取れるアドレスに置き換えてください。`JA` を選ぶとAWSからの連絡が日本語になります。[申請コマンドの詳細](https://docs.aws.amazon.com/cli/latest/reference/sesv2/put-account-details.html)
 
 ```bash
 aws sesv2 put-account-details \
@@ -41,17 +42,17 @@ aws sesv2 put-account-details \
   --contact-language JA
 ```
 
-このコマンドは正常終了時も出力がありません。申請後は次の手順で審査状況を確認します。[AWS公式のCLIでの申請手順](https://docs.aws.amazon.com/ses/latest/dg/getting-started-sending.html)
+エラーが出ずにコマンドが終われば、申請は送れています。成功してもメッセージは表示されません。権限エラーが出る場合は、申請に `ses:PutAccountDetails`、あとの審査確認に `ses:GetAccount` があるか確認してください。[AWS公式のCLI手順](https://docs.aws.amazon.com/ses/latest/dg/getting-started-sending.html) · [SESの権限一覧](https://docs.aws.amazon.com/service-authorization/latest/reference/list_sesv2.html)
 
-### 申請に使うWebサイトに会社の所在地は必要？
+### どのWebサイトを申請に使う？
 
-`--website-url` には、申請するサービスや事業の実態と、どんなメールが送られるかをAWSが把握できるWebサイトを指定します。たとえば、会員サービスのパスワードリセット通知を送るなら、会員サービスの公開ページが用途を説明しやすいURLです。AWSの公開手順では、会社所在地の掲載は必須項目として挙げられていません。法人で申請する場合、所在地を掲載した会社概要ページは運営元を説明する補足になります。[本稼働アクセス申請の入力項目](https://docs.aws.amazon.com/ja_jp/ses/latest/dg/request-production-access.html)
+会社として申請するなら、会社名や所在地が分かるWebサイトを `--website-url` に入れると伝わりやすいです。たとえば、会社概要とサービス紹介が載っている自社サイトです。AWSはこのURLを、どんなメールを送る予定か知るために使います。[AWS公式の申請項目](https://docs.aws.amazon.com/ja_jp/ses/latest/dg/request-production-access.html)
 
-AWSの申請手順では、メールの送信を希望した人だけを対象にすることと、バウンス（配信不能）や苦情通知を処理する手順が求められます。申請前に、誰にどんなきっかけで送るかと、配信不能や苦情が発生した宛先をどう扱うかを説明できるようにしておくと、追加質問にも回答しやすくなります。[本稼働アクセスのリクエスト](https://docs.aws.amazon.com/ja_jp/ses/latest/dg/request-production-access.html)
+メールは受け取りを希望した人にだけ送ります。メールが届かなかったり、苦情が来たりしたときにどう対応するかも決めておくと、AWSから質問が来たときに答えやすいです。
 
 ## 3. 審査状況とサポートケースを確認する
 
-申請したリージョンに対して `get-account` を実行し、本稼働アクセスの状態と審査情報を表示します。
+AWSの審査で承認されると、サンドボックスが解除されます。進み具合は、申請したのと同じリージョンで次のコマンドを実行すると分かります。
 
 ```bash
 aws sesv2 get-account \
@@ -60,15 +61,17 @@ aws sesv2 get-account \
   --output json
 ```
 
-| 表示 | 確認すること |
+| `ReviewStatus` の表示 | 意味 |
 | --- | --- |
-| `ReviewStatus` が `PENDING` | AWSで審査中です。AWSからの連絡を確認します。 |
-| `ReviewStatus` が `GRANTED` かつ `ProductionAccessEnabled` が `true` | 対象リージョンで本稼働アクセスが有効です。 |
-| `ReviewStatus` が `DENIED` | 申請が承認されなかった状態です。AWSから届いた案内を確認します。 |
-| `ReviewStatus` が `FAILED` | AWS側のエラーで申請が受理されなかった状態です。再申請できます。 |
+| `PENDING` | 審査中です。AWSからの連絡を待ちます。 |
+| `GRANTED` | 承認されました。 |
+| `DENIED` | 申請が通りませんでした。AWSから届いた案内を確認します。 |
+| `FAILED` | AWS側のエラーで申請できませんでした。もう一度申請できます。 |
 
-申請にAWS Supportのケースが紐づくと、`CaseId` にケースIDが表示されます。`CaseId` が `null` の場合は、`ReviewStatus` とAWSからの連絡を確認します。ケースで追加の説明を求められた場合は、AWS Support Centerで該当ケースを開いて回答します。[`get-account` のリファレンス](https://docs.aws.amazon.com/cli/latest/reference/sesv2/get-account.html) · [AWS Supportのケース管理](https://docs.aws.amazon.com/ja_jp/awssupport/latest/user/case-management.html)
+`ProductionAccessEnabled` が `true` なら、申請したリージョンで解除できています。
+
+`CaseId` に番号が出たら、AWS Support Centerでそのケースを開けます。AWSから質問が来たら、そこで回答します。`CaseId` が `null` なら、`ReviewStatus` やAWSからの連絡を確認してください。[確認コマンドの詳細](https://docs.aws.amazon.com/cli/latest/reference/sesv2/get-account.html) · [AWS Supportのケースの見方](https://docs.aws.amazon.com/ja_jp/awssupport/latest/user/case-management.html)
 
 ## おわりに
 
-既存のメールアドレスから送信するなら、SESの「ID」画面でアドレスを検証します。未検証の宛先にも送る段階でCloudShellから本稼働アクセスを申請し、送信に使うリージョンで `ProductionAccessEnabled` が `true` になったことを確認してください。本稼働アクセスが有効になったあとも、送信元には検証済みのIDを使います。[本稼働アクセスのリクエスト](https://docs.aws.amazon.com/ja_jp/ses/latest/dg/request-production-access.html)
+まずは送信元のアドレスを登録して、自分宛てに1通送ってみると分かりやすいです。まだ検証していない宛先にも送りたいときは、CloudShellから解除を申請します。解除できたら、引き続き登録済みのアドレスを送信元に使えます。
